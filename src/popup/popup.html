@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Google Account Pinner</title>
+    <link rel="stylesheet" href="../ui/common.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Active account</h1>
+      <label class="switch" title="Enable / disable account steering">
+        <input type="checkbox" id="enabled" />
+        <span>On</span>
+      </label>
+    </header>
+
+    <p class="hint">Google pages without an explicit account open with this one.</p>
+    <ul id="accounts" class="accounts"></ul>
+    <p id="no-accounts" class="hint" hidden>
+      No signed-in accounts found. Sign in to Google in this browser, then press Refresh, or add accounts
+      manually in Settings.
+    </p>
+
+    <section id="site" hidden>
+      <h2>This site: <span id="site-domain"></span></h2>
+      <select id="site-pin"></select>
+      <p id="site-hint" class="hint"></p>
+    </section>
+
+    <p id="error" class="error" hidden></p>
+
+    <footer>
+      <button id="refresh" type="button">Refresh accounts</button>
+      <button id="options" type="button">Settings</button>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

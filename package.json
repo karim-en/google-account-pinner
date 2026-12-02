@@ -1,0 +1,12 @@
+{
+  "name": "google-account-pinner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Opera/Chromium extension that keeps Google services on the chosen account.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test 'test/**/*.test.js'",
+    "icons": "node scripts/make-icons.mjs",
+    "package": "rm -f dist/google-account-pinner.zip && mkdir -p dist && zip -r dist/google-account-pinner.zip manifest.json src icons"
+  }
+}

@@ -1,0 +1,77 @@
+body {
+  width: 320px;
+  padding: 12px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.accounts {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.accounts li button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-color: transparent;
+  padding: 6px 8px;
+}
+
+.accounts li button[aria-pressed='true'] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.accounts li button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.who .email {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#site {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+#site select {
+  width: 100%;
+}
+
+#site-domain {
+  font-weight: normal;
+  color: var(--muted);
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}

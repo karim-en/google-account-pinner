@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Google Account Pinner — Settings</title>
+    <link rel="stylesheet" href="../ui/common.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Google Account Pinner</h1>
+
+      <section>
+        <h2>General</h2>
+        <label class="row"><input type="checkbox" id="enabled" /> Steer Google pages to the chosen accounts</label>
+        <label class="row">
+          Active account
+          <select id="default-account"></select>
+        </label>
+        <p class="hint">
+          Google opens pages on account #0 (the first one you signed in to) unless the link says otherwise. The active
+          account is used instead for every Google page that doesn't name an account itself.
+        </p>
+      </section>
+
+      <section>
+        <h2>Pinned sites</h2>
+        <p class="hint">
+          A pinned site always opens with its account, even if you switch accounts in Google. Subdomains are included;
+          the most specific pin wins.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Domain</th><th>Account</th><th></th></tr>
+          </thead>
+          <tbody id="pins"></tbody>
+          <tfoot>
+            <tr>
+              <td><input type="text" id="pin-domain" list="pin-suggestions" placeholder="console.cloud.google.com" /></td>
+              <td><select id="pin-account"></select></td>
+              <td><button id="pin-add" type="button">Add</button></td>
+            </tr>
+          </tfoot>
+        </table>
+        <datalist id="pin-suggestions">
+          <option value="console.cloud.google.com">Google Cloud console</option>
+          <option value="gemini.google.com">Gemini</option>
+          <option value="aistudio.google.com">AI Studio</option>
+          <option value="mail.google.com">Gmail</option>
+          <option value="calendar.google.com">Calendar</option>
+          <option value="drive.google.com">Drive</option>
+          <option value="docs.google.com">Docs, Sheets, Slides</option>
+          <option value="meet.google.com">Meet</option>
+          <option value="notebooklm.google.com">NotebookLM</option>
+          <option value="console.firebase.google.com">Firebase console</option>
+        </datalist>
+      </section>
+
+      <section>
+        <h2>Accounts</h2>
+        <p class="hint">
+          Detected from the Google sign-in state of this browser. The # number is the <code>authuser</code> index; it
+          changes when you sign accounts in or out, and pins follow the email, not the number.
+        </p>
+        <table>
+          <thead>
+            <tr><th></th><th>Account</th><th>#</th><th>Label</th><th></th></tr>
+          </thead>
+          <tbody id="accounts"></tbody>
+          <tfoot>
+            <tr>
+              <td></td>
+              <td><input type="email" id="manual-email" placeholder="name@example.com" /></td>
+              <td><input type="number" id="manual-index" min="0" max="9" placeholder="0" /></td>
+              <td colspan="2"><button id="manual-add" type="button">Add manually</button></td>
+            </tr>
+          </tfoot>
+        </table>
+        <p>
+          <button id="refresh" type="button">Refresh from Google</button>
+          <span id="refresh-status" class="hint"></span>
+        </p>
+      </section>
+
+      <section>
+        <h2>Never touch these domains</h2>
+        <p class="hint">One per line. Subdomains are included. Keep accounts.google.com here so sign-in flows work.</p>
+        <textarea id="excluded" rows="4"></textarea>
+        <p><button id="excluded-save" type="button">Save</button></p>
+      </section>
+
+      <p id="rule-status" class="hint"></p>
+      <p id="error" class="error" hidden></p>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
