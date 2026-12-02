@@ -26,8 +26,26 @@ export function parseListAccounts(text) {
   return accounts;
 }
 
+// ListAccounts only answers POST (GET is a 400), and rejects a chrome-extension:// Origin with
+// a 403, so the extension rewrites the Origin of its own request like Chromium sends it.
+export function listAccountsOriginRule(id, extensionId) {
+  return {
+    id,
+    priority: 1,
+    action: {
+      type: 'modifyHeaders',
+      requestHeaders: [{ header: 'origin', operation: 'set', value: 'https://www.google.com' }],
+    },
+    condition: {
+      urlFilter: '|https://accounts.google.com/ListAccounts?',
+      initiatorDomains: [extensionId],
+      resourceTypes: ['xmlhttprequest', 'other'],
+    },
+  };
+}
+
 export async function fetchAccounts() {
-  const response = await fetch(LIST_ACCOUNTS_URL, { credentials: 'include', cache: 'no-store' });
+  const response = await fetch(LIST_ACCOUNTS_URL, { method: 'POST', credentials: 'include', cache: 'no-store' });
   if (!response.ok) throw new Error(`ListAccounts returned HTTP ${response.status}`);
   return parseListAccounts(await response.text());
 }

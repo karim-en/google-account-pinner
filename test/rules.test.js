@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildRules } from '../src/lib/rules.js';
+import { withAccount } from '../src/lib/url.js';
 import { navigate } from './dnr-sim.js';
 
 const PERSONAL = 'me@gmail.com';
@@ -127,4 +128,33 @@ test('pins follow the account when its index changes', () => {
   ];
   const rules = buildRules(settings({ pins: [{ domain: 'gemini.google.com', account: PERSONAL }] }), reordered);
   assert.equal(navigate(rules, 'https://gemini.google.com/app'), 'https://gemini.google.com/u/1/app');
+});
+
+test('the tab fallback (withAccount) picks the same URL as the rules', () => {
+  const urls = [
+    'https://gemini.google.com/app',
+    'https://gemini.google.com/',
+    'https://gemini.google.com/u/1/app',
+    'https://gemini.google.com/u/0/app',
+    'https://console.cloud.google.com/home?project=p',
+    'https://console.cloud.google.com/?authuser=0',
+    'https://mail.google.com/mail/u/0/',
+    'https://mail.google.com/mail/',
+  ];
+  const cases = [
+    { settings: settings({ defaultAccount: WORK }), index: 1, email: WORK, force: false },
+    {
+      settings: settings({ pins: [{ domain: 'google.com', account: WORK }] }),
+      index: 1,
+      email: WORK,
+      force: true,
+    },
+  ];
+  for (const { settings: s, ...target } of cases) {
+    const rules = buildRules(s, ACCOUNTS);
+    for (const url of urls) {
+      const viaRules = navigate(rules, url, { server: () => null });
+      assert.equal(withAccount(url, target) ?? url, viaRules, `${url} force=${target.force}`);
+    }
+  }
 });

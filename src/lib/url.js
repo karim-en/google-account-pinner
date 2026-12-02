@@ -2,8 +2,16 @@
 
 export const GOOGLE_DOMAIN = 'google.com';
 
+// Services that ignore `authuser` (they redirect it away) and only read the account from a
+// leading `/u/N/` path segment.
+export const PATH_STYLE_DOMAINS = ['gemini.google.com'];
+
 export function hostMatches(host, domain) {
   return host === domain || host.endsWith('.' + domain);
+}
+
+export function usesPathStyle(host) {
+  return PATH_STYLE_DOMAINS.some((domain) => hostMatches(host, domain));
 }
 
 // Accepts "gemini.google.com", "https://gemini.google.com/app", "*.google.com" etc.
@@ -49,11 +57,35 @@ export function effectiveAccount(url, settings) {
   const host = hostOf(url);
   if (!host) return null;
   const pin = findPin(host, settings.pins);
-  if (pin) return { email: pin.account, source: 'pin', domain: pin.domain };
+  if (pin) {
+    // Excluded subdomains of a pinned domain stay untouched (an excluded parent doesn't block the pin).
+    const excluded = (settings.excludedDomains || []).filter((d) => d !== pin.domain && hostMatches(d, pin.domain));
+    return isExcluded(host, excluded) ? null : { email: pin.account, source: 'pin', domain: pin.domain };
+  }
   if (hostMatches(host, GOOGLE_DOMAIN) && !isExcluded(host, settings.excludedDomains) && settings.defaultAccount) {
     return { email: settings.defaultAccount, source: 'default', domain: GOOGLE_DOMAIN };
   }
   return null;
+}
+
+// The URL that opens `url` with account `index`: `email` is the target account, `force` replaces
+// another account already selected in the URL (pins) instead of respecting it (active account).
+// Returns null when the URL already selects the right account. Mirrors the rules in rules.js.
+export function withAccount(url, { index, email, force }) {
+  const parsed = new URL(url);
+  const pathAccount = parsed.pathname.match(/\/u\/(\d+)(?=\/|$)/)?.[1];
+  const queryAccount = parsed.searchParams.get('authuser')?.toLowerCase();
+  if (pathAccount === String(index) || [String(index), email].includes(queryAccount)) return null;
+  if (!force && (pathAccount !== undefined || queryAccount !== undefined)) return null;
+
+  if (pathAccount !== undefined) {
+    parsed.pathname = parsed.pathname.replace(/\/u\/\d+(?=\/|$)/, `/u/${index}`);
+  } else if (usesPathStyle(parsed.hostname)) {
+    parsed.pathname = `/u/${index}${parsed.pathname}`;
+  } else {
+    parsed.searchParams.set('authuser', String(index));
+  }
+  return parsed.toString();
 }
 
 // Drops any explicit account selection (`/u/N/` path segment, `authuser` param) so the

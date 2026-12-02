@@ -1,7 +1,15 @@
-import { accountLabel, fetchAccounts, mergeAccounts } from './lib/accounts.js';
+import { accountLabel, fetchAccounts, listAccountsOriginRule, mergeAccounts } from './lib/accounts.js';
 import { buildRules, resolveIndex } from './lib/rules.js';
 import { getAccounts, getSettings, setAccounts, updateSettings, updateStatus } from './lib/storage.js';
-import { effectiveAccount, hostMatches, hostOf, GOOGLE_DOMAIN, normalizeDomain, stripAccountFromUrl } from './lib/url.js';
+import {
+  effectiveAccount,
+  GOOGLE_DOMAIN,
+  hostMatches,
+  hostOf,
+  normalizeDomain,
+  stripAccountFromUrl,
+  withAccount,
+} from './lib/url.js';
 
 const REFRESH_ALARM = 'refresh-accounts';
 const STALE_AFTER_MS = 5 * 60 * 1000;
@@ -37,9 +45,17 @@ async function applyRules() {
 
 let lastRefresh = 0;
 
+// Session rules are dropped on browser restart; re-adding with a fixed id is idempotent.
+const ORIGIN_RULE_ID = 1;
+const originRuleReady = chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds: [ORIGIN_RULE_ID],
+  addRules: [listAccountsOriginRule(ORIGIN_RULE_ID, chrome.runtime.id)],
+});
+
 async function refreshAccounts() {
   lastRefresh = Date.now();
   try {
+    await originRuleReady;
     const discovered = await fetchAccounts();
     const previous = await getAccounts();
     const merged = mergeAccounts(previous, discovered);
@@ -94,6 +110,32 @@ async function reapplyToTab(tabId, url, domain) {
   if (!tabId || !host) return;
   if (!hostMatches(host, GOOGLE_DOMAIN) && !(domain && hostMatches(host, domain))) return;
   await chrome.tabs.update(tabId, { url: stripAccountFromUrl(url) });
+}
+
+// ---- Pages that never hit the network ----------------------------------------------------
+
+// Google Search prefetches / prerenders top results; opening one doesn't send a request, so
+// the redirect rules never see it. Catch those when a tab arrives on a new host and reload
+// it with the account. Same-host URL changes (in-app navigation) are left alone.
+const tabHosts = new Map();
+
+async function steerTab(tabId, url) {
+  const host = hostOf(url);
+  const previous = tabHosts.get(tabId);
+  tabHosts.set(tabId, host);
+  if (!host || host === previous) return;
+
+  const [settings, accounts] = await Promise.all([getSettings(), getAccounts()]);
+  const target = effectiveAccount(url, settings);
+  if (!target) return;
+  const force = target.source === 'pin';
+  // Same exceptions as the default-account rules.
+  if (!force && previous === 'accounts.google.com') return;
+  const index = resolveIndex(target.email, accounts);
+  if (index === null || (!force && index === 0)) return;
+
+  const next = withAccount(url, { index, email: target.email, force });
+  if (next) await chrome.tabs.update(tabId, { url: next });
 }
 
 // ---- Messages from popup / options -------------------------------------------------------
@@ -164,7 +206,10 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   if (tab) updateBadge(tabId, tab.url).catch(() => {});
 });
 
+chrome.tabs.onRemoved.addListener((tabId) => tabHosts.delete(tabId));
+
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url) steerTab(tabId, changeInfo.url).catch((error) => console.error('steerTab', error));
   if (changeInfo.url || changeInfo.status === 'complete') updateBadge(tabId, tab.url).catch(() => {});
   if (changeInfo.status !== 'complete') return;
 

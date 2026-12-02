@@ -36,14 +36,14 @@ export function evaluate(rules, url, initiator) {
   return target === url ? null : target; // Chromium ignores redirects to the same URL.
 }
 
-// Google services that canonicalise `?authuser=N` into a `/u/N/` path.
+// How Google services treat `?authuser=N`: Gmail turns it into a `/u/N/` path, Gemini
+// ignores it and redirects it away (observed: `/app?authuser=3` -> 302 `/app`).
 export function googleServer(url) {
   const parsed = new URL(url);
   const authuser = parsed.searchParams.get('authuser');
   if (!/^\d+$/.test(authuser || '')) return null;
-  if (parsed.hostname === 'gemini.google.com' && !parsed.pathname.includes('/u/')) {
+  if (parsed.hostname === 'gemini.google.com') {
     parsed.searchParams.delete('authuser');
-    parsed.pathname = `/u/${authuser}${parsed.pathname}`;
     return parsed.toString();
   }
   if (parsed.hostname === 'mail.google.com' && parsed.pathname === '/mail/') {
