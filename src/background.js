@@ -114,29 +114,44 @@ async function reapplyToTab(tabId, url, domain) {
 
 // ---- Pages that never hit the network ----------------------------------------------------
 
-// Google Search prefetches / prerenders top results; opening one doesn't send a request, so
-// the redirect rules never see it. Catch those when a tab arrives on a new host and reload
-// it with the account. Same-host URL changes (in-app navigation) are left alone.
-const tabHosts = new Map();
+// The browser preloads pages (omnibox search prefetch, Google Search prerendering top results,
+// back/forward cache); showing one doesn't send a request, so the redirect rules never see
+// it. Catch those once the page is committed and reload it with the account. In-app
+// navigation (history.pushState) is not a commit and is left alone.
+const STEER_LOOP_MS = 10_000;
+const lastSteer = new Map(); // tabId -> { from, at }
+const prerendered = new Map(); // tabId -> Set of URLs prerendered for that tab
 
 async function steerTab(tabId, url) {
-  const host = hostOf(url);
-  const previous = tabHosts.get(tabId);
-  tabHosts.set(tabId, host);
-  if (!host || host === previous) return;
-
   const [settings, accounts] = await Promise.all([getSettings(), getAccounts()]);
   const target = effectiveAccount(url, settings);
   if (!target) return;
   const force = target.source === 'pin';
-  // Same exceptions as the default-account rules.
-  if (!force && previous === 'accounts.google.com') return;
   const index = resolveIndex(target.email, accounts);
   if (index === null || (!force && index === 0)) return;
 
   const next = withAccount(url, { index, email: target.email, force });
-  if (next) await chrome.tabs.update(tabId, { url: next });
+  if (!next) return;
+  // If the service drops the account again, don't keep reloading.
+  const last = lastSteer.get(tabId);
+  if (last && last.from === url && Date.now() - last.at < STEER_LOOP_MS) return;
+  lastSteer.set(tabId, { from: url, at: Date.now() });
+  await chrome.tabs.update(tabId, { url: next });
 }
+
+chrome.webNavigation.onCommitted.addListener(
+  ({ tabId, frameId, url, documentLifecycle }) => {
+    if (frameId !== 0) return;
+    if (documentLifecycle === 'prerender') {
+      // Not visible yet; steer it if and when it's activated in the tab.
+      if (!prerendered.has(tabId)) prerendered.set(tabId, new Set());
+      prerendered.get(tabId).add(url);
+      return;
+    }
+    steerTab(tabId, url).catch((error) => console.error('steerTab', error));
+  },
+  { url: [{ schemes: ['https'] }] },
+);
 
 // ---- Messages from popup / options -------------------------------------------------------
 
@@ -206,10 +221,16 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   if (tab) updateBadge(tabId, tab.url).catch(() => {});
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => tabHosts.delete(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  lastSteer.delete(tabId);
+  prerendered.delete(tabId);
+});
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.url) steerTab(tabId, changeInfo.url).catch((error) => console.error('steerTab', error));
+  // A prerendered page being activated changes the tab URL without a new commit event.
+  if (changeInfo.url && prerendered.get(tabId)?.delete(changeInfo.url)) {
+    steerTab(tabId, changeInfo.url).catch((error) => console.error('steerTab', error));
+  }
   if (changeInfo.url || changeInfo.status === 'complete') updateBadge(tabId, tab.url).catch(() => {});
   if (changeInfo.status !== 'complete') return;
 

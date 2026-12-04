@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Keep Google services on the account you choose: set an active account and pin accounts to specific sites.",
   "minimum_chrome_version": "120",
-  "permissions": ["declarativeNetRequest", "storage", "alarms", "activeTab"],
+  "permissions": ["declarativeNetRequest", "storage", "alarms", "activeTab", "webNavigation"],
   "host_permissions": ["https://*.google.com/*"],
   "optional_host_permissions": ["https://*/*"],
   "background": {
